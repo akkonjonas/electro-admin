@@ -338,8 +338,30 @@ const fdd = d => d ? new Date(d).toLocaleDateString("es-AR",{day:"2-digit",month
 const APP_URL = "https://akkonjonas.github.io/Proyecto-el-ctrico-/";
 function appUrl(){ return APP_URL; }
 function wa(code, name){
-  const t = "Hola" + (name ? " " + name : "") + "! Tu código de activación para Electro JS es: " + code +
-    "\n\nSe usa una sola vez. Entrá a " + appUrl() + ", tocá «Crear cuenta», escribí tu nombre y este código, y apoyá tu dedo en el sensor.";
+  const reinicio = /^Reinicio de /.test(name||"");
+  const nm = String(name||"").replace(/^Reinicio de /,"").trim();
+  const t = [
+    "⚡ *ELECTRO JS* ⚡",
+    "_Proyecto eléctrico y Quiz · Categoría III ERSeP_",
+    appUrl(),
+    "",
+    "👋 ¡Hola" + (nm ? " *" + nm + "*" : "") + "!",
+    reinicio ? "Te reiniciamos la cuenta para que entres desde tu teléfono nuevo. Tu progreso queda guardado." : "Ya tenés tu licencia para usar la plataforma.",
+    "",
+    "🔑 *Tu código de activación:*",
+    "```" + code + "```",
+    "",
+    "📲 *Cómo activarla:*",
+    "1️⃣ Abrí el link de arriba en *Chrome*.",
+    "2️⃣ Tocá *«Crear cuenta»*.",
+    "3️⃣ Escribí tu nombre y el código.",
+    "4️⃣ Apoyá tu dedo en el sensor de huella.",
+    "5️⃣ Instalá la app desde el menú ⋮ → *Instalar app*.",
+    "",
+    "⚠️ El código sirve *una sola vez* y vence en *14 días*. No lo compartas.",
+    "",
+    "_© Desarrollado por Jonás Silva_"
+  ].join("\n");
   return "https://wa.me/?text=" + encodeURIComponent(t);
 }
 function codeBox(code, name, small){
@@ -535,6 +557,21 @@ function recos(k, name){
   return r;
 }
 
+function recosAlumno(k){
+  const r = [];
+  if(k.estado==="none") return ["Empezá por el Nivel 1 y leé el resumen del Módulo 01."];
+  if(k.inact!=null && k.inact>=7) r.push(`Retomá el ritmo: hace ${k.inact} días que no estudiás. Con 15 minutos por día alcanza.`);
+  if(k.practicar.length) r.push(`Volvé a jugar ${k.practicar.slice(0,2).map(x=>x.name).join(" y ")} hasta pasar el ${PASS}%.`);
+  const nr = k.estudiar.filter(x=>x.r).slice(0,2); if(nr.length) r.push(`Leé el resumen del ${nr.map(x=>"Módulo "+x.n).join(" y del ")} antes de volver a jugarlo.`);
+  if(k.wrongN>=5) r.push(`Entrá a «Repasar errores»: tenés ${k.wrongN} preguntas para corregir.`);
+  if(k.acc!=null && k.acc<60) r.push("Respondé con calma, leyendo bien cada opción, y usá la 💡 ayuda solo si la necesitás.");
+  if(k.projPct<50 && k.avance>=40) r.push("Practicá en la pestaña Proyecto con tu propia vivienda, paso a paso.");
+  if(k.avance>=80 && k.fin==null) r.push("¡Ya estás para rendir el Examen final de práctica!");
+  if(k.fin!=null && k.fin<PASS) r.push(`Repetí el Examen final: sacaste ${k.fin}% y se aprueba con ${PASS}%.`);
+  if(!r.length) r.push("¡Vas muy bien! Seguí con el próximo tema y mantené la constancia.");
+  return r;
+}
+
 /* ---------- vista de la clase ---------- */
 let SORT = "risk", EF = "all";
 function pintarUsuarios(){
@@ -667,19 +704,45 @@ function pintarDash(){
     <div class="card dbody">${body}</div>
     ${(k.p.wrong||[]).length ? `<div class="sec"><h2>Preguntas que falló</h2><span class="s">${k.wrongN}</span></div><div class="card wq">${k.p.wrong.slice(-8).reverse().map(t=>`<p>❌ ${esc(String(t).slice(0,140))}${String(t).length>140?"…":""}</p>`).join("")}</div>` : ""}
     <div class="act" style="margin:14px 0 30px">
-      <a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(resumenTxt(st,k))}">💬 Enviar resumen por WhatsApp</a>
+      <a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(resumenTxt(st,k))}">💬 Enviarle su resumen por WhatsApp</a>
       <button class="btn g" onclick="cerrarDash();setTimeout(()=>reiniciar('${st.id}','${esc(st.name).replace(/'/g,"")}'),400)">🔄 Cambio de teléfono</button>
       <button class="btn r" onclick="cerrarDash();setTimeout(()=>borrarAlumno('${st.id}','${esc(st.name).replace(/'/g,"")}'),400)">Eliminar</button>
     </div></div>`;
   $("dash").querySelectorAll(".kp b[data-v]").forEach(b => { const v = +b.dataset.v; if(v>0){ b.textContent = "0"; count(b, v); } });
 }
 function resumenTxt(st, k){
-  return `📊 Seguimiento Electro JS · ${st.name}\n` +
-    `Rango: ${TITLES[k.rk].t} (${k.pts} pts)\nAvance del curso: ${k.avance}% · Precisión: ${k.acc==null?"–":k.acc+"%"}\n` +
-    `Niveles aprobados: ${k.lvOK}/${LEVELS.length} · Módulos: ${k.mdOK}/${MODS.length}\n` +
-    (k.bien.length ? `💪 Muy bien en: ${k.bien.slice(0,3).map(x=>x.name).join(", ")}\n` : "") +
-    (k.practicar.length ? `🛠️ Para practicar: ${k.practicar.slice(0,3).map(x=>x.name).join(", ")}\n` : "") +
-    `\nPróximos pasos:\n` + recos(k, st.name).slice(0,3).map(t=>"• "+t).join("\n");
+  const bar = v => { const n = Math.round((v||0)/10); return "🟩".repeat(n) + "⬜".repeat(10-n); };
+  const est = {ok:"🟢 Muy bien", mid:"🟡 En camino", bad:"🔴 Necesita reforzar", none:"⚪ Sin actividad"}[k.estado];
+  const L = [
+    "⚡ *ELECTRO JS* · Seguimiento ⚡",
+    appUrl(),
+    "",
+    "👷 *" + st.name + "*",
+    "🎖️ Rango: *" + TITLES[k.rk].t + "* (" + k.pts + " pts)" + (TITLES[k.rk+1] ? " · te faltan " + (TITLES[k.rk+1].min - k.pts) + " para " + TITLES[k.rk+1].t : ""),
+    "📌 Estado: " + est,
+    "",
+    "📊 *Tu avance*",
+    "Curso " + bar(k.avance) + " " + k.avance + "%",
+    "Precisión " + bar(k.acc) + " " + (k.acc==null ? "–" : k.acc + "%"),
+    "🪜 Niveles aprobados: *" + k.lvOK + "/" + LEVELS.length + "*",
+    "📚 Módulos aprobados: *" + k.mdOK + "/" + MODS.length + "*",
+    "📖 Resúmenes leídos: *" + k.read + "/" + MODS.length + "*",
+    k.proj ? "📝 Proyecto eléctrico: *" + Math.max(k.pm, k.pt) + " pasos* completados" : null,
+    "🔥 Mejor racha: *" + (k.p.bestStreak||0) + "* · 📅 Días de estudio: *" + k.days + "*",
+    "",
+    k.bien.length ? "💪 *Lo que mejor sabés*\n" + k.bien.slice(0,3).map(x => "✅ " + x.name + " (" + x.r.pct + "%)").join("\n") : null,
+    k.bien.length ? "" : null,
+    k.practicar.length ? "🛠️ *Para practicar*\n" + k.practicar.slice(0,3).map(x => "🔸 " + x.name + " (" + x.r.pct + "%)").join("\n") : null,
+    k.practicar.length ? "" : null,
+    k.wrongN ? "❌ Tenés *" + k.wrongN + "* preguntas para repasar en «Repasar errores»." : null,
+    k.wrongN ? "" : null,
+    "🎯 *Próximos pasos*",
+    recosAlumno(k).slice(0,3).map((t,i) => ["1️⃣","2️⃣","3️⃣"][i] + " " + t).join("\n"),
+    "",
+    "¡Vamos que se puede! 💪⚡",
+    "_© Desarrollado por Jonás Silva_"
+  ].filter(x => x !== null);
+  return L.join("\n");
 }
 async function borrarAlumno(id, name){
   if(!confirm("¿Eliminar a "+name+" y todo su progreso? No se puede deshacer.")) return;
