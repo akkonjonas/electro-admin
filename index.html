@@ -224,6 +224,14 @@ input:focus{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(-
 .lsub{font-size:12px;color:var(--mut);margin:4px 0 6px}
 .lbtn{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
 .ldate{display:flex;gap:6px;margin:6px 0}.ldate input{margin:0;flex:1;padding:8px 10px}
+
+.tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.tchip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--card2);color:var(--mut);border-radius:999px;padding:7px 11px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:.15s}
+.tchip em{font-style:normal;font-size:11px;color:var(--ok)}
+.tchip.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--card));color:var(--txt);animation:tcOn .3s ease}
+.tchip:not(.on){opacity:.6;text-decoration:line-through}
+@keyframes tcOn{40%{transform:scale(1.08)}}
+.tall{border:0;background:none;color:var(--acc);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;padding:7px 6px}
 /* ---------- toast + pie ---------- */
 #toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translate(-50%,30px);background:#171a21;color:#fff;border:1px solid #f5b301;border-radius:14px;padding:11px 16px;font-size:14px;opacity:0;transition:.3s;z-index:90;max-width:90vw;text-align:center;pointer-events:none}
 #toast.on{opacity:1;transform:translate(-50%,0)}
@@ -280,6 +288,7 @@ footer{text-align:center;margin:26px 0 6px}
     <div class="dur"><span class="dl">📅 Duración de la licencia</span><div class="chips" id="durC"></div>
       <div id="durX" hidden><input id="durD" type="number" min="1" max="3650" placeholder="Cantidad de días"></div>
       <label class="tg"><input type="checkbox" id="durA"><i></i><span>🔁 Renovación automática al vencer<small>Se renueva sola por el mismo período</small></span></label></div>
+    <div class="dur"><span class="dl">🧰 Herramientas que puede usar</span><div class="tools" id="toolC"></div></div>
     <button class="btn w" id="bNew">⚡ Generar código</button>
     <div id="out"></div>
   </div>
@@ -366,7 +375,7 @@ const fd = d => d ? new Date(d).toLocaleString("es-AR",{day:"2-digit",month:"2-d
 const fdd = d => d ? new Date(d).toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit"}) : "—";
 const APP_URL = "https://akkonjonas.github.io/Proyecto-el-ctrico-/";
 function appUrl(){ return APP_URL; }
-function wa(code, name, days){
+function wa(code, name, days, tools){
   const reinicio = /^Reinicio de /.test(name||"");
   const nm = String(name||"").replace(/^Reinicio de /,"").trim();
   const t = [
@@ -388,16 +397,17 @@ function wa(code, name, days){
     "5️⃣ Instalá la app desde el menú ⋮ → *Instalar app*.",
     "",
     days > 0 ? "📅 Tu licencia dura *" + durTxt(days) + "* desde que la activás." : (days === 0 ? "📅 Tu licencia *no tiene vencimiento*." : null),
+    Array.isArray(tools) && tools.length ? "🧰 Incluye: *" + toolsTxt(tools) + "*" : null,
     "⚠️ El código sirve *una sola vez* y hay que usarlo dentro de los *14 días*. No lo compartas.",
     "",
     "_© Desarrollado por Jonás Silva_"
   ].filter(x => x !== null).join("\n");
   return "https://wa.me/?text=" + encodeURIComponent(t);
 }
-function codeBox(code, name, small, days){
+function codeBox(code, name, small, days, tools){
   return `<div class="code ${small?"sm":""}">${esc(code)}</div><div class="act">
     <button class="btn g sm" onclick="copiar(this,'${esc(code)}')">📋 Copiar</button>
-    <a class="btn sm" target="_blank" rel="noopener" href="${wa(code,name,days)}">💬 Enviar por WhatsApp</a></div>`;
+    <a class="btn sm" target="_blank" rel="noopener" href="${wa(code,name,days,tools)}">💬 Enviar por WhatsApp</a></div>`;
 }
 function copiar(b, t){ navigator.clipboard.writeText(t).then(()=>{ b.innerHTML="✔ Copiado"; toast("Código copiado"); }).catch(()=>toast("No se pudo copiar")); }
 
@@ -420,8 +430,8 @@ function pintar(){
              : k==="unu" ? `Creada ${fdd(c.created_at)} · vence ${fdd(c.expires_at)}`
              : `Venció el ${fdd(c.expires_at)} sin usarse`;
     const pill = {act:"Activa", unu:"Sin usar", exp:"Vencida"}[k];
-    const term = c.term_days !== undefined && (c.term_days || c.term_days===null) ? `<div class="s">📅 Licencia de ${durTxt(c.term_days)}${c.term_auto?" · 🔁 automática":""}</div>` : "";
-    const showCode = k==="unu" && c.code ? term + codeBox(c.code, nm, true, c.term_days===null?0:c.term_days) : (k==="unu" ? term + `<p class="s" style="margin:6px 0 0">El código no quedó guardado para mostrarlo. Si hace falta, borrala y generá una nueva.</p>` : "");
+    const term = c.term_days !== undefined && (c.term_days || c.term_days===null) ? `<div class="s">📅 Licencia de ${durTxt(c.term_days)}${c.term_auto?" · 🔁 automática":""} · 🧰 ${toolsTxt(c.term_tools)}</div>` : "";
+    const showCode = k==="unu" && c.code ? term + codeBox(c.code, nm, true, c.term_days===null?0:c.term_days, c.term_tools) : (k==="unu" ? term + `<p class="s" style="margin:6px 0 0">El código no quedó guardado para mostrarlo. Si hace falta, borrala y generá una nueva.</p>` : "");
     return `<div class="card lic k-${k}" style="animation-delay:${Math.min(i,12)*30}ms" data-id="${esc(c.id||"")}">
       <div class="li">${ico[k]}</div>
       <div class="lb"><h3>${esc(lab)}</h3><span class="pill ${k}">${pill}</span><div class="s">${info}</div>${showCode}</div>
@@ -456,6 +466,15 @@ async function purgar(){
 }
 
 /* ---------- nueva licencia ---------- */
+/* ---------- herramientas por licencia ---------- */
+const TOOLS = [["proy","⚡","Proyecto"],["gui","📖","Guía"],["mat","📊","Material"],["glo","🔤","Glosario"],["cli","👥","Clientes"],["quiz","🎯","Quiz"]];
+const toolsTxt = t => !t ? "todas" : (t.length ? TOOLS.filter(x=>t.includes(x[0])).map(x=>x[2]).join(", ") : "ninguna");
+let TSEL; try { TSEL = JSON.parse(localStorage.getItem("ejs_tools")); } catch(e){} if(!Array.isArray(TSEL)) TSEL = TOOLS.map(x=>x[0]);
+function toolChips(sel, fn){ return TOOLS.map(([k,i,l]) => `<button type="button" class="tchip ${sel.includes(k)?"on":""}" onclick="${fn}('${k}')"><span>${i}</span>${l}<em>${sel.includes(k)?"✔":""}</em></button>`).join(""); }
+function pintarTools(){ $("toolC").innerHTML = toolChips(TSEL, "toggleTool") + `<button type="button" class="tall" onclick="TSEL=TSEL.length===TOOLS.length?[]:TOOLS.map(x=>x[0]);localStorage.setItem('ejs_tools',JSON.stringify(TSEL));pintarTools()">${TSEL.length===TOOLS.length?"Quitar todas":"Todas"}</button>`; }
+function toggleTool(k){ TSEL = TSEL.includes(k) ? TSEL.filter(x=>x!==k) : TSEL.concat(k); localStorage.setItem("ejs_tools", JSON.stringify(TSEL)); pintarTools(); }
+pintarTools();
+
 /* ---------- duración de licencias ---------- */
 const DURS = [[30,"1 mes"],[90,"3 meses"],[180,"6 meses"],[365,"1 año"],[0,"♾️ Sin vencimiento"],[-1,"Otra"]];
 let DUR = +(localStorage.getItem("ejs_dur") ?? 365); if(!DURS.some(d=>d[0]===DUR)) DUR = 365;
@@ -471,14 +490,16 @@ $("bNew").onclick = async () => {
   const b = $("bNew"), lab = $("lab").value.trim();
   const days = DUR === -1 ? Math.round(+$("durD").value || 0) : DUR;
   if(DUR === -1 && !(days > 0)){ toast("Escribí la cantidad de días"); $("durD").focus(); return; }
+  if(!TSEL.length){ toast("Elegí al menos una herramienta"); return; }
+  const tools = TSEL.length === TOOLS.length ? null : TOOLS.map(x=>x[0]).filter(k=>TSEL.includes(k));
   const auto = days > 0 && $("durA").checked ? days : null;
   busy(b, true, " Generando…");
   try{
     const r = await call("admin_create_code", {label:lab});
     let termOk = false;
-    try{ await post(ADM(), "code_term_set", {code:r.code, label:lab, days, auto_days:auto}); termOk = true; }catch(e){}
-    $("out").innerHTML = codeBox(r.code, lab, false, days) +
-      `<p class="s" style="margin:8px 0 0">${termOk ? `📅 Licencia de <b>${durTxt(days)}</b>${auto?" con 🔁 renovación automática":""}, desde que la active.` : "⚠️ No se pudo guardar la duración (actualizá la función electro-admin). Por ahora queda sin vencimiento."} Queda en «Sin usar» hasta que el alumno cree su cuenta.</p>`;
+    try{ await post(ADM(), "code_term_set", {code:r.code, label:lab, days, auto_days:auto, tools}); termOk = true; }catch(e){}
+    $("out").innerHTML = codeBox(r.code, lab, false, days, tools) +
+      `<p class="s" style="margin:8px 0 0">${termOk ? `📅 Licencia de <b>${durTxt(days)}</b>${auto?" con 🔁 renovación automática":""}, desde que la active. 🧰 Herramientas: <b>${toolsTxt(tools)}</b>.` : "⚠️ No se pudo guardar la duración (actualizá la función electro-admin). Por ahora queda sin vencimiento."} Queda en «Sin usar» hasta que el alumno cree su cuenta.</p>`;
     $("lab").value = ""; await cargar();
   }catch(e){ toast(e.message); }
   busy(b, false);
@@ -645,11 +666,19 @@ async function licSet(id, body, msg){
   try{
     const r = await post(ADM(), "license_set", Object.assign({user_id:id}, body));
     const st = (DATA.students||[]).find(x=>x.id===id);
-    if(st){ st.lic_exp = r.expires_at; st.lic_auto = r.auto_days; }
+    if(st){ st.lic_exp = r.expires_at; st.lic_auto = r.auto_days; if("tools" in r) st.lic_tools = r.tools; }
     toast(msg || "Licencia actualizada");
     if(CUR && CUR.id===id){ pintarDash(); const c = document.querySelector(".licbox"); if(c){ c.classList.remove("zap"); void c.offsetWidth; c.classList.add("zap"); } }
     pintarUsuarios();
   }catch(e){ toast(e.message); }
+}
+function licTool(k){
+  const st = CUR; if(!st) return;
+  let t = (st.lic_tools || TOOLS.map(x=>x[0])).slice();
+  t = t.includes(k) ? t.filter(x=>x!==k) : t.concat(k);
+  if(!t.length){ toast("Tiene que quedar al menos una herramienta"); return; }
+  const full = t.length === TOOLS.length;
+  licSet(st.id, {tools: full ? null : TOOLS.map(x=>x[0]).filter(x=>t.includes(x))}, (t.includes(k) ? "✅ Habilitó " : "🚫 Quitó ") + TOOLS.find(x=>x[0]===k)[2]);
 }
 function licAdd(id, days){ licSet(id, {add_days:days}, `✅ +${durTxt(days)} de licencia`); }
 function licUnl(id){ licSet(id, {expires_at:null, auto_days:null}, "♾️ Licencia sin vencimiento"); }
@@ -676,6 +705,8 @@ function licBoxHTML(st, k){
     <div class="ldate"><input type="date" id="licD" value="${l.exp?new Date(l.exp).toISOString().slice(0,10):""}"><button class="btn sm" onclick="licDate('${st.id}')">Fijar fecha</button></div>
     <label class="tg"><input type="checkbox" ${l.auto?"checked":""} ${l.st==="unl"?"disabled":""} onchange="licAuto('${st.id}',this.checked)"><i></i><span>🔁 Renovación automática${l.auto?` cada ${durTxt(l.auto)}`:""}<small>Cuando vence, se renueva sola por el mismo período</small></span></label>
     <div class="lbtn">${l.st!=="unl"?`<button class="btn g sm" onclick="licUnl('${st.id}')">♾️ Sin vencimiento</button>`:""}<button class="btn r sm" onclick="licStop('${st.id}','${nm}')">⛔ Suspender ahora</button></div>
+    <div class="lsub">🧰 Herramientas habilitadas <span class="s">· tocá para habilitar o quitar</span></div>
+    <div class="tools">${toolChips(st.lic_tools || TOOLS.map(x=>x[0]), "licTool")}</div>
   </div>`;
 }
 
