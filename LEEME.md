@@ -1,11 +1,7 @@
 # Electro JS - Administrador
 
-App aparte para manejar licencias y alumnos de Electro JS.
-
-## Subirla a GitHub (una sola vez)
-1. GitHub → **New repository** → nombre: `electro-admin` → **Public** → Create.
-2. **uploading an existing file** → subí: `index.html`, `manifest.webmanifest`, `sw.js`, `icon-192.png`, `icon-512.png` → Commit.
-3. **Settings → Pages** → Branch `main`, carpeta `/ (root)` → Save.
-4. En 1–2 minutos queda en: `https://akkonjonas.github.io/electro-admin/`
-
-Abrila en Chrome y tocá ⬇ (o menú ⋮ → Instalar app). Queda como **EJS Admin**.
+## Actualizar (licencias con vencimiento)
+1. Supabase → Edge Functions → `electro-admin` → Code → reemplazá TODO por `electro-admin.ts` → Deploy.
+   (Verify JWT sigue apagado. Las tablas nuevas `ejs_licenses` y `ejs_code_terms` se crean solas.)
+2. Repositorio `electro-admin` → reemplazá `index.html` y `sw.js`.
+3. Repositorio de Electro JS → reemplazá `quiz.html` y `sw.js` (de electro-js-servidor.zip).

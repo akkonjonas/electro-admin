@@ -550,7 +550,10 @@ function kpi(st){
   const p = st.data || {}, L = p.levels || {};
   const lv = LEVELS.map(l => ({...l, r:L[l.id]||null})), md = MODS.map(m => ({...m, r:L[m.id]||null, read:!!(p.studied||{})[m.id]}));
   const played = lv.filter(x=>x.r).concat(md.filter(x=>x.r));
-  const pts = Object.values(L).reduce((a,x)=>a+(x.score||0),0);
+  const RD = p.reads || {}, ST2 = p.studied || {};
+  const readPts = Object.keys(Object.assign({}, ST2, RD)).reduce((a,id)=>{ const n = RD[id] || (ST2[id]?1:0); return a + (n ? 20 + Math.min(n-1,4)*5 : 0); }, 0);
+  const readsTot = Object.values(RD).reduce((a,x)=>a+x,0);
+  const pts = Object.values(L).reduce((a,x)=>a+(x.score||0),0) + readPts;
   const lvOK = lv.filter(x=>x.r&&x.r.pct>=PASS).length, mdOK = md.filter(x=>x.r&&x.r.pct>=PASS).length, read = md.filter(x=>x.read).length;
   const ans = p.ans || {n:0,ok:0};
   const acc = ans.n >= 10 ? Math.round(ans.ok/ans.n*100) : (played.length ? Math.round(played.reduce((a,x)=>a+x.r.pct,0)/played.length) : null);
@@ -586,7 +589,7 @@ function kpi(st){
   if(!st.devices) alerts.push(["⏳", "No activó su cuenta"]);
   const lic = licInfo(st);
   if(lic.st==='exp') alerts.unshift(["⛔", "Licencia vencida"]); else if(lic.st==='soon') alerts.unshift(["⏳", `Licencia vence en ${lic.left} día${lic.left===1?"":"s"}`]);
-  return {lic, p, lv, md, played, pts, rk:rankIdx(pts), lvOK, mdOK, read, ans, acc, lastT, inact, days, avance, proj, pm, pt, projPct, wrongN, fixed, fin,
+  return {readsTot, lic, p, lv, md, played, pts, rk:rankIdx(pts), lvOK, mdOK, read, ans, acc, lastT, inact, days, avance, proj, pm, pt, projPct, wrongN, fixed, fin,
           helps, helpOpen, last14, ses7, rend, cons:Math.round(cons), salud, estado, bien, practicar, estudiar, sinEmpezar, alerts};
 }
 const EST = {ok:["Muy bien","🟢"], mid:["En camino","🟡"], bad:["Necesita apoyo","🔴"], none:["Sin actividad","⚪"]};
@@ -741,7 +744,7 @@ function barRow(x, kindM){
   const lab = {ns:"Sin empezar", ex:"Muy bien", ap:"Aprobado", pr:"Practicar"}[cls];
   return `<details class="brow ${cls}"><summary><span class="bi">${x.icon}</span><span class="bn">${kindM?"M"+x.n+" · ":""}${esc(x.name)}</span>
       <span class="bb"><em style="width:${pct}%"></em></span><b>${r?pct+"%":"–"}</b></summary>
-      <div class="bd">${r ? `<span>${lab}</span><span>⭐ ${r.stars||0}/3</span><span>⚡ ${r.score||0} pts</span>` : `<span>Todavía no lo jugó</span>`}${kindM?`<span>${x.read?"📖 Leyó el resumen":"📕 No leyó el resumen"}</span>`:""}</div></details>`;
+      <div class="bd">${r ? `<span>${lab}</span><span>⭐ ${r.stars||0}/3</span><span>⚡ ${r.score||0} pts</span>` : `<span>Todavía no lo jugó</span>`}${kindM?`<span>${x.read?`📖 Leyó el resumen${(CUR&&CUR.data&&CUR.data.reads&&CUR.data.reads[x.id])?` · ${CUR.data.reads[x.id]} ${CUR.data.reads[x.id]===1?"vez":"veces"}`:""}`:"📕 No leyó el resumen"}</span>`:""}</div></details>`;
 }
 function pintarDash(){
   const st = CUR, k = kpi(st), R = TITLES[k.rk], N = TITLES[k.rk+1];
@@ -788,7 +791,7 @@ function pintarDash(){
       ${kp("🔥", k.p.bestStreak||0, "mejor racha")}
       ${kp("🛠️", k.wrongN, "errores pendientes", k.wrongN>=15?"bad":"")}
       ${kp("✅", k.fixed, "errores corregidos")}
-      ${kp("💡", k.helpOpen, "veces que abrió ayuda")}
+      ${kp("📖", k.readsTot, "lecturas de resúmenes")}
       ${kp("🏆", k.fin==null?"–":k.fin+"%", "examen final", k.fin!=null&&k.fin>=PASS?"ok":"")}
     </div>
     <div class="rings">
